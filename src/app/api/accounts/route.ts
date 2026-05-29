@@ -1,6 +1,9 @@
 import { db } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 
+const VALID_PROVIDERS = ['gmail', 'outlook', 'imap'] as const;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export async function GET() {
   try {
     const accounts = await db.emailAccount.findMany({
@@ -42,25 +45,60 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { email, provider, pollingInterval, userId } = body;
-
-    if (!email) {
+    let body: Record<string, unknown>;
+    try {
+      body = await request.json();
+    } catch {
       return NextResponse.json(
-        { error: 'Email address is required' },
+        { error: 'Invalid JSON in request body' },
         { status: 400 }
       );
     }
 
-    if (!userId) {
+    const { email, provider, pollingInterval, userId } = body;
+
+    if (!email || typeof email !== 'string' || email.trim().length === 0) {
       return NextResponse.json(
-        { error: 'User ID is required' },
+        { error: 'Email address is required and must be a non-empty string' },
         { status: 400 }
       );
+    }
+
+    if (!EMAIL_REGEX.test(email as string)) {
+      return NextResponse.json(
+        { error: 'Invalid email address format' },
+        { status: 400 }
+      );
+    }
+
+    if (!userId || typeof userId !== 'string') {
+      return NextResponse.json(
+        { error: 'User ID is required and must be a string' },
+        { status: 400 }
+      );
+    }
+
+    // Validate provider
+    if (provider && !VALID_PROVIDERS.includes(provider as typeof VALID_PROVIDERS[number])) {
+      return NextResponse.json(
+        { error: `Invalid provider. Must be one of: ${VALID_PROVIDERS.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    // Validate pollingInterval
+    if (pollingInterval !== undefined) {
+      const interval = Number(pollingInterval);
+      if (!Number.isInteger(interval) || interval < 1) {
+        return NextResponse.json(
+          { error: 'Polling interval must be a positive integer' },
+          { status: 400 }
+        );
+      }
     }
 
     // Check if user exists
-    const user = await db.user.findUnique({ where: { id: userId } });
+    const user = await db.user.findUnique({ where: { id: userId as string } });
     if (!user) {
       return NextResponse.json(
         { error: 'User not found' },
@@ -70,7 +108,7 @@ export async function POST(request: NextRequest) {
 
     // Check if email account already exists
     const existingAccount = await db.emailAccount.findFirst({
-      where: { emailAddress: email },
+      where: { emailAddress: (email as string).trim() },
     });
     if (existingAccount) {
       return NextResponse.json(
@@ -81,10 +119,10 @@ export async function POST(request: NextRequest) {
 
     const account = await db.emailAccount.create({
       data: {
-        userId,
-        emailAddress: email,
-        provider: provider || 'gmail',
-        pollingInterval: pollingInterval || 15,
+        userId: userId as string,
+        emailAddress: (email as string).trim(),
+        provider: (provider as string) || 'gmail',
+        pollingInterval: (pollingInterval as number) || 15,
         isActive: true,
         status: 'active',
       },

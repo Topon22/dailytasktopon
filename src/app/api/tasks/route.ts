@@ -1,5 +1,12 @@
 import { db } from '@/lib/db';
+import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
+
+const VALID_PRIORITIES = ['urgent', 'high', 'medium', 'low'] as const;
+const VALID_STATUSES = ['pending', 'in_progress', 'review', 'completed', 'archived'] as const;
+const MAX_LIMIT = 100;
+const DEFAULT_LIMIT = 20;
+const DEFAULT_PAGE = 1;
 
 export async function GET(request: NextRequest) {
   try {
@@ -8,10 +15,28 @@ export async function GET(request: NextRequest) {
     const priority = searchParams.get('priority');
     const assigneeId = searchParams.get('assigneeId');
     const search = searchParams.get('search');
-    const page = parseInt(searchParams.get('page') || '1', 10);
-    const limit = parseInt(searchParams.get('limit') || '20', 10);
+    const rawPage = parseInt(searchParams.get('page') || String(DEFAULT_PAGE), 10);
+    const rawLimit = parseInt(searchParams.get('limit') || String(DEFAULT_LIMIT), 10);
 
-    const where: Record<string, unknown> = {};
+    // Validate page and limit
+    const page = Number.isNaN(rawPage) || rawPage < 1 ? DEFAULT_PAGE : rawPage;
+    const limit = Number.isNaN(rawLimit) || rawLimit < 1 ? DEFAULT_LIMIT : Math.min(rawLimit, MAX_LIMIT);
+
+    // Validate filter values
+    if (status && !VALID_STATUSES.includes(status as typeof VALID_STATUSES[number])) {
+      return NextResponse.json(
+        { error: `Invalid status filter. Must be one of: ${VALID_STATUSES.join(', ')}` },
+        { status: 400 }
+      );
+    }
+    if (priority && !VALID_PRIORITIES.includes(priority as typeof VALID_PRIORITIES[number])) {
+      return NextResponse.json(
+        { error: `Invalid priority filter. Must be one of: ${VALID_PRIORITIES.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    const where: Prisma.TaskWhereInput = {};
 
     if (status) {
       where.status = status;
@@ -70,26 +95,84 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { title, description, priority, assigneeId, dueDate, accountId, tags, createdById } = body;
-
-    if (!title) {
+    let body: Record<string, unknown>;
+    try {
+      body = await request.json();
+    } catch {
       return NextResponse.json(
-        { error: 'Title is required' },
+        { error: 'Invalid JSON in request body' },
         { status: 400 }
       );
     }
 
-    const taskData: Record<string, unknown> = {
-      title,
-      description: description || null,
-      priority: priority || 'medium',
+    const { title, description, priority, assigneeId, dueDate, accountId, tags, createdById } = body;
+
+    if (!title || typeof title !== 'string' || title.trim().length === 0) {
+      return NextResponse.json(
+        { error: 'Title is required and must be a non-empty string' },
+        { status: 400 }
+      );
+    }
+
+    // Validate priority
+    if (priority && !VALID_PRIORITIES.includes(priority as typeof VALID_PRIORITIES[number])) {
+      return NextResponse.json(
+        { error: `Invalid priority. Must be one of: ${VALID_PRIORITIES.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    // Validate assigneeId references existing user
+    if (assigneeId) {
+      const assignee = await db.user.findUnique({ where: { id: assigneeId as string } });
+      if (!assignee) {
+        return NextResponse.json(
+          { error: 'Assigned user not found' },
+          { status: 404 }
+        );
+      }
+    }
+
+    // Validate accountId references existing email account
+    if (accountId) {
+      const account = await db.emailAccount.findUnique({ where: { id: accountId as string } });
+      if (!account) {
+        return NextResponse.json(
+          { error: 'Email account not found' },
+          { status: 404 }
+        );
+      }
+    }
+
+    // Validate createdById references existing user
+    if (createdById) {
+      const creator = await db.user.findUnique({ where: { id: createdById as string } });
+      if (!creator) {
+        return NextResponse.json(
+          { error: 'Creator user not found' },
+          { status: 404 }
+        );
+      }
+    }
+
+    // Validate dueDate format
+    if (dueDate && isNaN(new Date(dueDate as string).getTime())) {
+      return NextResponse.json(
+        { error: 'Invalid dueDate format' },
+        { status: 400 }
+      );
+    }
+
+    const taskData: Prisma.TaskUncheckedCreateInput = {
+      title: (title as string).trim(),
+      description: (description as string) || null,
+      priority: (priority as string) || 'medium',
       status: 'pending',
-      assigneeId: assigneeId || null,
-      createdById: createdById || null,
-      accountId: accountId || null,
-      dueDate: dueDate ? new Date(dueDate) : null,
-      tags: tags || null,
+      assigneeId: (assigneeId as string) || null,
+      createdById: (createdById as string) || null,
+      accountId: (accountId as string) || null,
+      dueDate: dueDate ? new Date(dueDate as string) : null,
+      tags: (tags as string) || null,
       extractionMethod: 'manual',
     };
 
@@ -109,7 +192,7 @@ export async function POST(request: NextRequest) {
     await db.taskHistory.create({
       data: {
         taskId: task.id,
-        userId: createdById || null,
+        userId: (createdById as string) || null,
         action: 'created',
         newValue: 'pending',
       },
@@ -119,7 +202,7 @@ export async function POST(request: NextRequest) {
     if (assigneeId) {
       await db.notification.create({
         data: {
-          userId: assigneeId,
+          userId: assigneeId as string,
           taskId: task.id,
           type: 'task_assigned',
           title: 'New Task Assigned',

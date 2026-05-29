@@ -4,33 +4,31 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { TrendingUp, TrendingDown, Clock, AlertTriangle, CheckCircle2, ListTodo } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, BarChart, Bar,
+  PieChart, Pie, Cell, BarChart, Bar, Legend,
 } from 'recharts';
 import {
   dashboardStats, tasksOverTime, tasksByStatus, tasksByAssignee,
   activityFeed, getUserById, formatRelativeTime,
 } from '@/lib/mock-data';
 
-function CountUp({ target, duration = 1500 }: { target: number; duration?: number }) {
+function CountUp({ target, duration = 1500, decimals = 0 }: { target: number; duration?: number; decimals?: number }) {
   const [count, setCount] = useState(0);
   useEffect(() => {
-    let start = 0;
     const startTime = performance.now();
     function animate(currentTime: number) {
       const elapsed = currentTime - startTime;
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      start = Math.floor(eased * target);
-      setCount(start);
+      const current = eased * target;
+      setCount(decimals > 0 ? parseFloat(current.toFixed(decimals)) : Math.floor(current));
       if (progress < 1) requestAnimationFrame(animate);
     }
     requestAnimationFrame(animate);
-  }, [target, duration]);
-  return <span>{count}</span>;
+  }, [target, duration, decimals]);
+  return <span>{decimals > 0 ? count.toFixed(decimals) : count}</span>;
 }
 
 const statCards = [
@@ -67,7 +65,7 @@ const statCards = [
   },
   {
     title: 'Avg Resolution Time',
-    value: 2.4,
+    value: dashboardStats.avgResolutionDays,
     icon: CheckCircle2,
     color: 'text-teal-600',
     bgColor: 'bg-teal-50',
@@ -75,6 +73,7 @@ const statCards = [
     trend: '-0.3d',
     trendUp: true,
     suffix: ' days',
+    decimals: 1,
   },
 ];
 
@@ -115,15 +114,13 @@ export default function Dashboard() {
                       <div className="space-y-2">
                         <p className="text-sm text-muted-foreground font-medium">{card.title}</p>
                         <div className="flex items-baseline gap-1">
-                          <motion.span
-                            className={`text-3xl font-bold ${card.color}`}
-                          >
-                            {card.suffix ? (
-                              <CountUp target={Math.round(card.value * 10)} duration={1200} />
-                            ) : (
-                              <CountUp target={card.value} />
-                            )}
-                          </motion.span>
+                          <span className={`text-3xl font-bold ${card.color}`}>
+                            <CountUp
+                              target={card.value}
+                              decimals={card.decimals || 0}
+                              duration={1200}
+                            />
+                          </span>
                           {card.suffix && (
                             <span className="text-sm text-muted-foreground">{card.suffix}</span>
                           )}
@@ -191,8 +188,9 @@ export default function Dashboard() {
                   <Tooltip
                     contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
                   />
-                  <Line type="monotone" dataKey="created" stroke="#10B981" strokeWidth={2.5} dot={false} fill="url(#emeraldGradient)" />
-                  <Line type="monotone" dataKey="completed" stroke="#14B8A6" strokeWidth={2} dot={false} strokeDasharray="5 5" />
+                  <Legend />
+                  <Line type="monotone" dataKey="created" stroke="#10B981" strokeWidth={2.5} dot={false} name="Created" />
+                  <Line type="monotone" dataKey="completed" stroke="#14B8A6" strokeWidth={2} dot={false} strokeDasharray="5 5" name="Completed" />
                 </LineChart>
               </ResponsiveContainer>
             </CardContent>
@@ -233,7 +231,7 @@ export default function Dashboard() {
                     />
                   </PieChart>
                 </ResponsiveContainer>
-                <div className="absolute inset-0 flex items-center justify-center">
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                   <div className="text-center">
                     <p className="text-2xl font-bold">{dashboardStats.totalOpen}</p>
                     <p className="text-xs text-muted-foreground">Open</p>
@@ -242,10 +240,10 @@ export default function Dashboard() {
               </div>
             </CardContent>
             <div className="px-6 pb-4 flex flex-wrap gap-3 justify-center">
-              {tasksByStatus.map((item) => (
-                <div key={item.name} className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                  <span className="text-xs text-muted-foreground">{item.name} ({item.value})</span>
+              {tasksByStatus.map((s) => (
+                <div key={s.name} className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: s.color }} />
+                  <span className="text-xs text-muted-foreground">{s.name} ({s.value})</span>
                 </div>
               ))}
             </div>
@@ -269,12 +267,12 @@ export default function Dashboard() {
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={tasksByAssignee} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 11 }} stroke="#9ca3af" />
+                  <XAxis type="number" tick={{ fontSize: 11 }} stroke="#9ca3af" allowDecimals={false} />
                   <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} stroke="#9ca3af" width={60} />
                   <Tooltip
                     contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
                   />
-                  <Bar dataKey="tasks" fill="#10B981" radius={[0, 4, 4, 0]} animationDuration={1200} />
+                  <Bar dataKey="tasks" fill="#10B981" radius={[0, 4, 4, 0]} animationDuration={1200} name="Tasks" />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>

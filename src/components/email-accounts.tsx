@@ -4,9 +4,8 @@ import { motion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { RefreshCw, Settings, Unplug, Plus, Mail, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
-import { emailAccounts, type EmailAccount, type EmailAccountStatus, formatRelativeTime } from '@/lib/mock-data';
+import { emailAccounts, type EmailAccountStatus, formatRelativeTime } from '@/lib/mock-data';
 
 const providerConfig: Record<string, { icon: typeof Mail; label: string; color: string }> = {
   gmail: { icon: Mail, label: 'Gmail', color: '#EA4335' },

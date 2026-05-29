@@ -88,7 +88,7 @@ export async function GET() {
       }),
     ]);
 
-    const [supportAcct, billingAcct, outlookAcct, imapAcct] = accounts;
+    const [supportAcct, billingAcct, outlookAcct] = accounts;
 
     // Create Tasks
     const tasksData = [
@@ -595,7 +595,7 @@ export async function GET() {
   } catch (error) {
     console.error('Seed error:', error);
     return NextResponse.json(
-      { error: 'Failed to seed database', details: error instanceof Error ? error.message : 'Unknown error' },
+      { error: 'Failed to seed database' },
       { status: 500 }
     );
   }

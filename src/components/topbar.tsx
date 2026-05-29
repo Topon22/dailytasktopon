@@ -9,9 +9,10 @@ interface TopbarProps {
   unreadCount: number;
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  sidebarCollapsed: boolean;
 }
 
-export default function Topbar({ onNotificationsOpen, unreadCount, searchQuery, onSearchChange }: TopbarProps) {
+export default function Topbar({ onNotificationsOpen, unreadCount, searchQuery, onSearchChange, sidebarCollapsed }: TopbarProps) {
   const [searchFocused, setSearchFocused] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -27,7 +28,10 @@ export default function Topbar({ onNotificationsOpen, unreadCount, searchQuery, 
   }, []);
 
   return (
-    <header className="fixed top-0 right-0 left-0 z-30 h-16 glass border-b border-border/50">
+    <header
+      className="fixed top-0 right-0 z-30 h-16 glass border-b border-border/50"
+      style={{ left: sidebarCollapsed ? 72 : 256, transition: 'left 0.3s cubic-bezier(0.4, 0, 0.2, 1)' }}
+    >
       <div className="flex items-center justify-between h-full px-6">
         {/* Search */}
         <motion.div
@@ -55,23 +59,13 @@ export default function Topbar({ onNotificationsOpen, unreadCount, searchQuery, 
             className="relative p-2 rounded-lg hover:bg-muted/50 transition-colors"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
+            aria-label={`Notifications - ${unreadCount} unread`}
           >
             <Bell className="w-5 h-5 text-muted-foreground" />
             {unreadCount > 0 && (
-              <motion.span
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-500 text-white text-xs rounded-full flex items-center justify-center font-medium"
-              >
-                {unreadCount}
-              </motion.span>
-            )}
-            {unreadCount > 0 && (
-              <motion.span
-                className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-500 rounded-full"
-                animate={{ scale: [1, 1.3, 1] }}
-                transition={{ duration: 2, repeat: Infinity, repeatDelay: 1 }}
-              />
+              <span className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 bg-rose-500 text-white text-xs rounded-full flex items-center justify-center font-medium px-1">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
             )}
           </motion.button>
 
@@ -82,10 +76,12 @@ export default function Topbar({ onNotificationsOpen, unreadCount, searchQuery, 
               className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-muted/50 transition-colors"
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
+              aria-label="User menu"
             >
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center">
                 <span className="text-white text-xs font-bold">SC</span>
               </div>
+              <span className="text-sm font-medium hidden sm:inline">Sarah Chen</span>
               <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
             </motion.button>
 

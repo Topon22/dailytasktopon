@@ -1,5 +1,9 @@
 import { db } from '@/lib/db';
+import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
+
+const VALID_PRIORITIES = ['urgent', 'high', 'medium', 'low'] as const;
+const VALID_STATUSES = ['pending', 'in_progress', 'review', 'completed', 'archived'] as const;
 
 export async function GET(
   _request: NextRequest,
@@ -7,6 +11,13 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+
+    if (!id) {
+      return NextResponse.json(
+        { error: 'Task ID is required' },
+        { status: 400 }
+      );
+    }
 
     const task = await db.task.findUnique({
       where: { id },
@@ -59,8 +70,59 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params;
-    const body = await request.json();
+
+    if (!id) {
+      return NextResponse.json(
+        { error: 'Task ID is required' },
+        { status: 400 }
+      );
+    }
+
+    let body: Record<string, unknown>;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: 'Invalid JSON in request body' },
+        { status: 400 }
+      );
+    }
+
     const { status, priority, assigneeId, dueDate, description, title, tags, updatedById } = body;
+
+    // Validate enum fields
+    if (status !== undefined && !VALID_STATUSES.includes(status as typeof VALID_STATUSES[number])) {
+      return NextResponse.json(
+        { error: `Invalid status. Must be one of: ${VALID_STATUSES.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    if (priority !== undefined && !VALID_PRIORITIES.includes(priority as typeof VALID_PRIORITIES[number])) {
+      return NextResponse.json(
+        { error: `Invalid priority. Must be one of: ${VALID_PRIORITIES.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    // Validate assigneeId references existing user
+    if (assigneeId) {
+      const assignee = await db.user.findUnique({ where: { id: assigneeId as string } });
+      if (!assignee) {
+        return NextResponse.json(
+          { error: 'Assigned user not found' },
+          { status: 404 }
+        );
+      }
+    }
+
+    // Validate dueDate format
+    if (dueDate !== undefined && dueDate !== null && isNaN(new Date(dueDate as string).getTime())) {
+      return NextResponse.json(
+        { error: 'Invalid dueDate format' },
+        { status: 400 }
+      );
+    }
 
     // Fetch current task to track changes
     const currentTask = await db.task.findUnique({
@@ -74,16 +136,16 @@ export async function PATCH(
       );
     }
 
-    const updateData: Record<string, unknown> = {};
+    const updateData: Prisma.TaskUncheckedUpdateInput = {};
     const historyEntries: Array<{ action: string; oldValue: string | null; newValue: string | null }> = [];
 
     // Track status changes
     if (status !== undefined && status !== currentTask.status) {
-      updateData.status = status;
+      updateData.status = status as string;
       historyEntries.push({
         action: 'status_changed',
         oldValue: currentTask.status,
-        newValue: status,
+        newValue: status as string,
       });
 
       // Set completedAt if status is completed
@@ -96,11 +158,11 @@ export async function PATCH(
 
     // Track priority changes
     if (priority !== undefined && priority !== currentTask.priority) {
-      updateData.priority = priority;
+      updateData.priority = priority as string;
       historyEntries.push({
         action: 'priority_changed',
         oldValue: currentTask.priority,
-        newValue: priority,
+        newValue: priority as string,
       });
     }
 
@@ -114,11 +176,11 @@ export async function PATCH(
         if (oldAssignee) oldName = oldAssignee.name;
       }
       if (assigneeId) {
-        const newAssignee = await db.user.findUnique({ where: { id: assigneeId } });
+        const newAssignee = await db.user.findUnique({ where: { id: assigneeId as string } });
         if (newAssignee) newName = newAssignee.name;
       }
 
-      updateData.assigneeId = assigneeId;
+      updateData.assigneeId = (assigneeId as string) || null;
       historyEntries.push({
         action: 'assignee_changed',
         oldValue: oldName,
@@ -128,7 +190,7 @@ export async function PATCH(
 
     // Track due date changes
     if (dueDate !== undefined) {
-      const newDueDate = dueDate ? new Date(dueDate) : null;
+      const newDueDate = dueDate ? new Date(dueDate as string) : null;
       const oldDueDateStr = currentTask.dueDate ? currentTask.dueDate.toISOString() : null;
       const newDueDateStr = newDueDate ? newDueDate.toISOString() : null;
       if (oldDueDateStr !== newDueDateStr) {
@@ -142,9 +204,17 @@ export async function PATCH(
     }
 
     // Simple field updates without history
-    if (title !== undefined) updateData.title = title;
-    if (description !== undefined) updateData.description = description;
-    if (tags !== undefined) updateData.tags = tags;
+    if (title !== undefined) updateData.title = title as string;
+    if (description !== undefined) updateData.description = description as string | null;
+    if (tags !== undefined) updateData.tags = tags as string | null;
+
+    // Check if there are any updates to apply
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json(
+        { error: 'No valid fields to update' },
+        { status: 400 }
+      );
+    }
 
     // Update the task
     const updatedTask = await db.task.update({
@@ -165,7 +235,7 @@ export async function PATCH(
       await db.taskHistory.create({
         data: {
           taskId: id,
-          userId: updatedById || null,
+          userId: (updatedById as string) || null,
           action: entry.action,
           oldValue: entry.oldValue,
           newValue: entry.newValue,
@@ -177,7 +247,7 @@ export async function PATCH(
     for (const entry of historyEntries) {
       if (entry.action === 'status_changed') {
         // Notify assignee about status change
-        if (updatedTask.assigneeId && updatedTask.assigneeId !== updatedById) {
+        if (updatedTask.assigneeId && updatedTask.assigneeId !== (updatedById as string)) {
           await db.notification.create({
             data: {
               userId: updatedTask.assigneeId,
@@ -210,6 +280,46 @@ export async function PATCH(
     console.error('Error updating task:', error);
     return NextResponse.json(
       { error: 'Failed to update task' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+
+    if (!id) {
+      return NextResponse.json(
+        { error: 'Task ID is required' },
+        { status: 400 }
+      );
+    }
+
+    const existingTask = await db.task.findUnique({
+      where: { id },
+    });
+
+    if (!existingTask) {
+      return NextResponse.json(
+        { error: 'Task not found' },
+        { status: 404 }
+      );
+    }
+
+    // Delete the task (cascade will handle related records)
+    await db.task.delete({
+      where: { id },
+    });
+
+    return NextResponse.json({ message: 'Task deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting task:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete task' },
       { status: 500 }
     );
   }

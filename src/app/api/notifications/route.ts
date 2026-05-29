@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(request: NextRequest) {
@@ -14,7 +15,16 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const where: Record<string, unknown> = { userId };
+    // Validate userId references existing user
+    const user = await db.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    const where: Prisma.NotificationWhereInput = { userId };
     if (unreadOnly) {
       where.isRead = false;
     }

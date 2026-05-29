@@ -8,6 +8,13 @@ export async function PATCH(
   try {
     const { id } = await params;
 
+    if (!id) {
+      return NextResponse.json(
+        { error: 'Notification ID is required' },
+        { status: 400 }
+      );
+    }
+
     const notification = await db.notification.findUnique({
       where: { id },
     });
@@ -16,6 +23,13 @@ export async function PATCH(
       return NextResponse.json(
         { error: 'Notification not found' },
         { status: 404 }
+      );
+    }
+
+    if (notification.isRead) {
+      return NextResponse.json(
+        { error: 'Notification is already read' },
+        { status: 400 }
       );
     }
 

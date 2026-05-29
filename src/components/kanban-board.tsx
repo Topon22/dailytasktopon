@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   DndContext, DragOverlay, closestCorners, PointerSensor, useSensor, useSensors,
+  useDroppable,
   type DragStartEvent, type DragEndEvent, type DragOverEvent,
 } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
@@ -12,7 +13,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Clock, MessageSquare, Sparkles, ListFilter, PenLine } from 'lucide-react';
-import { tasks as initialTasks, users, type Task, type TaskStatus, getUserById, getAccountById, formatDate } from '@/lib/mock-data';
+import { tasks as initialTasks, type Task, type TaskStatus, getUserById, getAccountById, formatDate } from '@/lib/mock-data';
 
 const columns: { id: TaskStatus; title: string; color: string }[] = [
   { id: 'pending', title: 'Pending', color: '#F59E0B' },
@@ -21,14 +22,14 @@ const columns: { id: TaskStatus; title: string; color: string }[] = [
   { id: 'completed', title: 'Completed', color: '#10B981' },
 ];
 
-const priorityConfig = {
+const priorityConfig: Record<string, { label: string; color: string }> = {
   low: { label: 'Low', color: 'bg-slate-100 text-slate-600' },
   medium: { label: 'Medium', color: 'bg-amber-100 text-amber-700' },
   high: { label: 'High', color: 'bg-orange-100 text-orange-700' },
   urgent: { label: 'Urgent', color: 'bg-rose-100 text-rose-700' },
 };
 
-const extractionIcons = {
+const extractionIcons: Record<string, typeof Sparkles> = {
   ai: Sparkles,
   rule: ListFilter,
   manual: PenLine,
@@ -47,8 +48,8 @@ function TaskCard({ task, isDragOverlay = false }: { task: Task; isDragOverlay?:
 
   const assignee = getUserById(task.assigneeId);
   const account = getAccountById(task.sourceAccountId);
-  const ExtractionIcon = extractionIcons[task.extractionMethod];
-  const priority = priorityConfig[task.priority];
+  const ExtractionIcon = extractionIcons[task.extractionMethod] || PenLine;
+  const priority = priorityConfig[task.priority] || priorityConfig.medium;
   const isOverdue = task.dueDate < new Date() && !['completed', 'archived'].includes(task.status);
 
   if (isDragOverlay) {
@@ -77,19 +78,13 @@ function TaskCard({ task, isDragOverlay = false }: { task: Task; isDragOverlay?:
   }
 
   return (
-    <motion.div
+    <div
       ref={setNodeRef}
       style={style}
       {...attributes}
       {...listeners}
-      layout
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: isDragging ? 0.5 : 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      whileHover={{ y: -2 }}
-      transition={{ duration: 0.15 }}
     >
-      <Card className={`cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow ${isDragging ? 'opacity-50' : ''} ${isOverdue ? 'border-rose-200' : ''}`}>
+      <Card className={`cursor-grab active:cursor-grabbing hover:shadow-md transition-shadow ${isDragging ? 'opacity-40 scale-95' : ''} ${isOverdue ? 'border-rose-200' : ''}`}>
         <CardContent className="p-3 space-y-2.5">
           <div className="flex items-start justify-between gap-2">
             <p className="text-sm font-medium leading-tight line-clamp-2">{task.title}</p>
@@ -99,11 +94,7 @@ function TaskCard({ task, isDragOverlay = false }: { task: Task; isDragOverlay?:
           </div>
 
           {task.priority === 'urgent' && (
-            <motion.div
-              animate={{ opacity: [0.5, 1, 0.5] }}
-              transition={{ duration: 2, repeat: Infinity }}
-              className="w-full h-0.5 bg-rose-400 rounded-full"
-            />
+            <div className="w-full h-0.5 bg-rose-400 rounded-full animate-pulse" />
           )}
 
           <div className="flex items-center justify-between">
@@ -123,7 +114,7 @@ function TaskCard({ task, isDragOverlay = false }: { task: Task; isDragOverlay?:
               )}
             </div>
             <div className="flex items-center gap-2">
-              <TooltipIcon icon={ExtractionIcon} className={`w-3.5 h-3.5 ${task.extractionMethod === 'ai' ? 'text-emerald-500' : 'text-muted-foreground'}`} />
+              <ExtractionIcon className={`w-3.5 h-3.5 ${task.extractionMethod === 'ai' ? 'text-emerald-500' : 'text-muted-foreground'}`} />
               <div className={`flex items-center gap-1 text-xs ${isOverdue ? 'text-rose-500' : 'text-muted-foreground'}`}>
                 <Clock className="w-3 h-3" />
                 <span>{formatDate(task.dueDate)}</span>
@@ -138,17 +129,23 @@ function TaskCard({ task, isDragOverlay = false }: { task: Task; isDragOverlay?:
           )}
         </CardContent>
       </Card>
-    </motion.div>
+    </div>
   );
 }
 
-function TooltipIcon({ icon: Icon, className }: { icon: typeof Sparkles; className?: string }) {
-  return <Icon className={className} />;
-}
-
 function Column({ column, tasks, isOver }: { column: typeof columns[0]; tasks: Task[]; isOver: boolean }) {
+  const { setNodeRef, isOver: isDroppableOver } = useDroppable({
+    id: column.id,
+    data: { type: 'column', column },
+  });
+
+  const isHighlighted = isOver || isDroppableOver;
+
   return (
-    <div className={`flex flex-col min-w-[280px] w-[280px] flex-shrink-0 rounded-xl transition-colors duration-200 ${isOver ? 'bg-emerald-50/50' : 'bg-muted/30'}`}>
+    <div
+      ref={setNodeRef}
+      className={`flex flex-col min-w-[280px] w-[280px] flex-shrink-0 rounded-xl transition-colors duration-200 ${isHighlighted ? 'bg-emerald-50/50 ring-1 ring-emerald-200' : 'bg-muted/30'}`}
+    >
       <div className="flex items-center gap-2 px-3 py-3">
         <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: column.color }} />
         <h3 className="text-sm font-semibold">{column.title}</h3>
@@ -157,12 +154,25 @@ function Column({ column, tasks, isOver }: { column: typeof columns[0]; tasks: T
         </Badge>
       </div>
       <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
-        <div className="flex-1 px-2 pb-2 space-y-2 overflow-y-auto max-h-[calc(100vh-280px)] min-h-[200px]">
+        <div className="flex-1 px-2 pb-2 space-y-2 overflow-y-auto max-h-[calc(100vh-280px)] min-h-[120px]">
           <AnimatePresence mode="popLayout">
             {tasks.map((task) => (
-              <TaskCard key={task.id} task={task} />
+              <motion.div
+                key={task.id}
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.15 }}
+              >
+                <TaskCard task={task} />
+              </motion.div>
             ))}
           </AnimatePresence>
+          {tasks.length === 0 && (
+            <div className="flex items-center justify-center h-24 text-xs text-muted-foreground">
+              Drop tasks here
+            </div>
+          )}
         </div>
       </SortableContext>
     </div>
@@ -175,7 +185,7 @@ export default function KanbanBoard() {
   const [overColumnId, setOverColumnId] = useState<TaskStatus | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   );
 
   function getTasksForColumn(status: TaskStatus) {
@@ -194,13 +204,11 @@ export default function KanbanBoard() {
     }
 
     const overId = over.id as string;
-    // Check if over a column
     const col = columns.find(c => c.id === overId);
     if (col) {
       setOverColumnId(col.id);
       return;
     }
-    // Check if over a task - find which column it belongs to
     const overTask = taskList.find(t => t.id === overId);
     if (overTask) {
       setOverColumnId(overTask.status);
@@ -219,12 +227,10 @@ export default function KanbanBoard() {
 
     let newStatus: TaskStatus | null = null;
 
-    // Dropped on a column
     const col = columns.find(c => c.id === over.id);
     if (col) {
       newStatus = col.id;
     } else {
-      // Dropped on a task
       const overTask = taskList.find(t => t.id === over.id);
       if (overTask) {
         newStatus = overTask.status;
@@ -264,7 +270,7 @@ export default function KanbanBoard() {
           />
         ))}
       </div>
-      <DragOverlay>
+      <DragOverlay dropAnimation={null}>
         {activeTask ? <TaskCard task={activeTask} isDragOverlay /> : null}
       </DragOverlay>
     </DndContext>
