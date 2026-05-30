@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -234,12 +235,113 @@ const getPriorityColor = (priority: string) => {
    LANDING PAGE COMPONENT
    ══════════════════════════════════════════════ */
 
+/* ══════════════════════════════════════════════
+   LOGIN DIALOG COMPONENT
+   ══════════════════════════════════════════════ */
+
+function LoginDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const result = await signIn('credentials', {
+        email,
+        password,
+        redirect: false,
+      });
+      if (result?.error) {
+        setError('Invalid email or password. Please try again.');
+      } else {
+        onOpenChange(false);
+      }
+    } catch {
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="glass-card border-emerald-500/20 bg-navy-900 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-white text-xl flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center">
+              <LayoutDashboard className="w-4 h-4 text-emerald-400" />
+            </div>
+            Sign in to Dashboard
+          </DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="login-email" className="text-slate-300 text-sm">Email</Label>
+            <Input
+              id="login-email"
+              type="email"
+              placeholder="admin@taskmonitor.com"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              className="bg-navy-800/50 border-emerald-500/15 text-white placeholder:text-slate-500"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="login-password" className="text-slate-300 text-sm">Password</Label>
+            <Input
+              id="login-password"
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              className="bg-navy-800/50 border-emerald-500/15 text-white placeholder:text-slate-500"
+              required
+            />
+          </div>
+          {error && (
+            <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-2 text-red-400 text-sm bg-red-400/10 border border-red-400/20 rounded-lg p-3">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              {error}
+            </motion.div>
+          )}
+          <Button type="submit" disabled={loading} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white glow-emerald-sm transition-all">
+            {loading ? <><RefreshCw className="w-4 h-4 mr-2 animate-spin" />Signing in...</> : <><LayoutDashboard className="w-4 h-4 mr-2" />Sign In</>}
+          </Button>
+          <div className="bg-navy-800/30 border border-emerald-500/10 rounded-lg p-3">
+            <p className="text-xs text-slate-400 mb-2 font-medium">Demo Credentials:</p>
+            <div className="space-y-1">
+              <button type="button" onClick={() => { setEmail('admin@taskmonitor.com'); setPassword('admin123'); }} className="w-full text-left flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-emerald-500/10 transition-colors">
+                <span className="text-xs text-slate-300">admin@taskmonitor.com</span>
+                <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-emerald-400/20 text-emerald-400">Admin</Badge>
+              </button>
+              <button type="button" onClick={() => { setEmail('manager@taskmonitor.com'); setPassword('manager123'); }} className="w-full text-left flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-emerald-500/10 transition-colors">
+                <span className="text-xs text-slate-300">manager@taskmonitor.com</span>
+                <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-teal-400/20 text-teal-400">Manager</Badge>
+              </button>
+              <button type="button" onClick={() => { setEmail('user@taskmonitor.com'); setPassword('user123'); }} className="w-full text-left flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-emerald-500/10 transition-colors">
+                <span className="text-xs text-slate-300">user@taskmonitor.com</span>
+                <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-slate-400/20 text-slate-400">User</Badge>
+              </button>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function LandingPage() {
   const [activeNav, setActiveNav] = useState('hero');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dailyTasks, setDailyTasks] = useState<DailyTask[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [typedText, setTypedText] = useState('');
+  const [loginOpen, setLoginOpen] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll();
   const heroOpacity = useTransform(scrollYProgress, [0, 0.15], [1, 0]);
@@ -301,7 +403,7 @@ function LandingPage() {
               ))}
             </div>
             <div className="flex items-center gap-3">
-              <Button size="sm" onClick={() => signIn()} className="hidden sm:flex bg-emerald-500 hover:bg-emerald-600 text-white glow-emerald-sm hover:glow-emerald transition-all">
+              <Button size="sm" onClick={() => setLoginOpen(true)} className="hidden sm:flex bg-emerald-500 hover:bg-emerald-600 text-white glow-emerald-sm hover:glow-emerald transition-all">
                 <LayoutDashboard className="w-4 h-4 mr-1" /> Dashboard
               </Button>
               <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="md:hidden p-2 text-slate-400 hover:text-white">
@@ -317,7 +419,7 @@ function LandingPage() {
                 {NAV_ITEMS.map(item => (
                   <button key={item.href} onClick={() => scrollTo(item.href)} className={`block w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${activeNav === item.href.substring(1) ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}>{item.label}</button>
                 ))}
-                <Button size="sm" onClick={() => signIn()} className="w-full mt-2 bg-emerald-500 hover:bg-emerald-600 text-white">
+                <Button size="sm" onClick={() => setLoginOpen(true)} className="w-full mt-2 bg-emerald-500 hover:bg-emerald-600 text-white">
                   <LayoutDashboard className="w-4 h-4 mr-2" /> Dashboard
                 </Button>
               </div>
@@ -351,7 +453,7 @@ function LandingPage() {
             <Button size="lg" onClick={() => scrollTo('#about')} className="bg-emerald-500 hover:bg-emerald-600 text-white glow-emerald hover:glow-emerald-lg transition-all text-base px-8 py-6">
               Explore My Journey <ArrowRight className="w-5 h-5 ml-2" />
             </Button>
-            <Button size="lg" variant="outline" onClick={() => signIn()} className="border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-500/50 transition-all text-base px-8 py-6">
+            <Button size="lg" variant="outline" onClick={() => setLoginOpen(true)} className="border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-500/50 transition-all text-base px-8 py-6">
               <LayoutDashboard className="w-5 h-5 mr-2" /> Open Dashboard
             </Button>
           </motion.div>
@@ -558,6 +660,9 @@ function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* Login Dialog */}
+      <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />
     </div>
   );
 }

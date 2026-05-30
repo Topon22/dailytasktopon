@@ -15,19 +15,22 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EmailTask Monitor | Smart Email Task Management",
+  title: "Topon Mohonto | Growth Strategist & CRM Architect",
   description:
-    "AI-powered email task monitoring application. Automatically extract, track, and manage tasks from your email accounts.",
+    "Portfolio of Topon Mohonto — 7+ years engineering high-performance marketing ecosystems. $10M+ revenue generated, 500+ automation pipelines, 50+ global brands served.",
   keywords: [
-    "Email Task Monitor",
-    "Task Management",
-    "Email Automation",
-    "AI Task Extraction",
+    "Topon Mohonto",
+    "Growth Strategist",
+    "CRM Architect",
+    "Marketing Automation",
+    "GoHighLevel",
+    "HubSpot",
+    "AI Marketing",
   ],
   openGraph: {
-    title: "EmailTask Monitor | Smart Email Task Management",
+    title: "Topon Mohonto | Growth Strategist & CRM Architect",
     description:
-      "AI-powered email task monitoring. Automatically extract, track, and manage tasks from your email.",
+      "7+ years engineering high-performance marketing ecosystems. $10M+ revenue, 500+ automation pipelines.",
     type: "website",
   },
 };

@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
+import { format, subDays } from 'date-fns';
 
 export async function GET() {
   try {
@@ -7,11 +8,8 @@ export async function GET() {
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const tomorrowStart = new Date(todayStart.getTime() + 86400000);
 
-    // Total tasks
-    const totalTasks = await db.task.count();
-
-    // Open tasks (pending, in_progress, review)
-    const openTasks = await db.task.count({
+    // Total open tasks (pending, in_progress, review)
+    const totalOpen = await db.task.count({
       where: { status: { in: ['pending', 'in_progress', 'review'] } },
     });
 
@@ -46,7 +44,7 @@ export async function GET() {
       },
     });
 
-    let avgResolutionTime = 0;
+    let avgResolutionDays = 0;
     if (completedTasks.length > 0) {
       const totalHours = completedTasks.reduce((sum, task) => {
         if (task.completedAt && task.createdAt) {
@@ -54,7 +52,7 @@ export async function GET() {
         }
         return sum;
       }, 0);
-      avgResolutionTime = Math.round((totalHours / completedTasks.length / 24) * 10) / 10;
+      avgResolutionDays = Math.round((totalHours / completedTasks.length / 24) * 10) / 10;
     }
 
     // Tasks by status
@@ -68,40 +66,58 @@ export async function GET() {
       count: s._count.status,
     }));
 
-    // Tasks by priority
-    const priorityCounts = await db.task.groupBy({
-      by: ['priority'],
-      _count: { priority: true },
+    // Tasks by assignee
+    const assigneeCounts = await db.task.groupBy({
+      by: ['assigneeId'],
+      _count: { assigneeId: true },
     });
 
-    const tasksByPriority = priorityCounts.map((p) => ({
-      priority: p.priority,
-      count: p._count.priority,
-    }));
+    const tasksByAssignee = await Promise.all(
+      assigneeCounts
+        .filter(a => a.assigneeId)
+        .map(async (a) => {
+          const user = a.assigneeId ? await db.user.findUnique({ where: { id: a.assigneeId } }) : null;
+          return {
+            name: user?.name || 'Unassigned',
+            count: a._count.assigneeId,
+          };
+        })
+    );
 
-    // Recent activity (last 10 history entries)
-    const recentActivity = await db.taskHistory.findMany({
-      take: 10,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        user: {
-          select: { id: true, name: true, email: true, role: true },
+    // Tasks over time (last 30 days)
+    const tasksOverTime = [];
+    for (let i = 29; i >= 0; i--) {
+      const date = subDays(now, i);
+      const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      const dayEnd = new Date(dayStart.getTime() + 86400000);
+
+      const created = await db.task.count({
+        where: {
+          createdAt: { gte: dayStart, lt: dayEnd },
         },
-        task: {
-          select: { id: true, title: true, status: true, priority: true },
+      });
+
+      const completed = await db.task.count({
+        where: {
+          completedAt: { gte: dayStart, lt: dayEnd },
         },
-      },
-    });
+      });
+
+      tasksOverTime.push({
+        date: format(date, 'MMM dd'),
+        created,
+        completed,
+      });
+    }
 
     return NextResponse.json({
-      totalTasks,
-      openTasks,
+      totalOpen,
       dueToday,
       overdue,
-      avgResolutionTime,
+      avgResolutionDays,
       tasksByStatus,
-      tasksByPriority,
-      recentActivity,
+      tasksByAssignee,
+      tasksOverTime,
     });
   } catch (error) {
     console.error('Error fetching stats:', error);
