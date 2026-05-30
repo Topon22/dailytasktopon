@@ -1,6 +1,5 @@
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
-import { format, subDays } from 'date-fns';
 
 export async function GET() {
   try {
@@ -84,30 +83,34 @@ export async function GET() {
         })
     );
 
-    // Tasks over time (last 30 days)
+    // Tasks over time (last 30 days) — OPTIMIZED: fetch all tasks in range, then group in JS
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 86400000);
+
+    const [createdTasks, completedTasksInRange] = await Promise.all([
+      db.task.findMany({
+        where: { createdAt: { gte: thirtyDaysAgo } },
+        select: { createdAt: true },
+      }),
+      db.task.findMany({
+        where: { completedAt: { gte: thirtyDaysAgo } },
+        select: { completedAt: true },
+      }),
+    ]);
+
+    // Group by day in JavaScript instead of 60 individual DB queries
     const tasksOverTime = [];
     for (let i = 29; i >= 0; i--) {
-      const date = subDays(now, i);
+      const date = new Date(now.getTime() - i * 86400000);
       const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
       const dayEnd = new Date(dayStart.getTime() + 86400000);
 
-      const created = await db.task.count({
-        where: {
-          createdAt: { gte: dayStart, lt: dayEnd },
-        },
-      });
+      const created = createdTasks.filter(t => t.createdAt >= dayStart && t.createdAt < dayEnd).length;
+      const completed = completedTasksInRange.filter(t => t.completedAt && t.completedAt >= dayStart && t.completedAt < dayEnd).length;
 
-      const completed = await db.task.count({
-        where: {
-          completedAt: { gte: dayStart, lt: dayEnd },
-        },
-      });
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const dateStr = `${monthNames[date.getMonth()]} ${String(date.getDate()).padStart(2, '0')}`;
 
-      tasksOverTime.push({
-        date: format(date, 'MMM dd'),
-        created,
-        completed,
-      });
+      tasksOverTime.push({ date: dateStr, created, completed });
     }
 
     return NextResponse.json({

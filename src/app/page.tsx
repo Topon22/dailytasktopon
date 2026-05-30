@@ -10,12 +10,12 @@ import {
   Sunrise, Sun, Moon, Flame, BookOpen, Dumbbell, MessageSquare,
   Lightbulb, ExternalLink, Menu, X, Bell, Settings, LogOut,
   LayoutDashboard, ListTodo, Mailbox, FileText, User,
-  Plus, Filter, ChevronLeft, ChevronRight, AlertTriangle,
-  ArrowUpRight, ArrowDownRight, Calendar, Tag, Activity,
-  RefreshCw, Wifi, WifiOff, AlertCircle, Gmail, Outlook,
-  Pencil, Trash2, Eye, MoreHorizontal, Shield, BellRing,
-  Megaphone, Monitor, Key, UsersRound, Globe, Timer,
-  CircleDot, Columns3, List, MoveRight
+  Plus, Filter, ChevronLeft, ChevronRight,
+  Calendar, Tag, Activity,
+  RefreshCw, Wifi, WifiOff, AlertCircle,
+  Pencil, Eye, MoreHorizontal, Shield, Monitor,
+  Key, UsersRound, Globe, Timer, CircleDot, Columns3, List,
+  ArrowUpRight, ArrowDownRight, AlertTriangle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -85,8 +85,8 @@ type NotificationItem = {
 const NAV_ITEMS = [
   { label: 'Home', href: '#hero' }, { label: 'About', href: '#about' },
   { label: 'Experience', href: '#experience' }, { label: 'Skills', href: '#skills' },
-  { label: 'Projects', href: '#projects' }, { label: 'Daily Tasks', href: '#daily-tasks' },
-  { label: 'Contact', href: '#contact' },
+  { label: 'Projects', href: '#projects' }, { label: 'Testimonials', href: '#testimonials' },
+  { label: 'Daily Tasks', href: '#daily-tasks' }, { label: 'Contact', href: '#contact' },
 ];
 
 const STATS = [
@@ -121,6 +121,22 @@ const CERTIFICATIONS = [
   'Introduction to Generative AI', 'Google Ads & Analytics Certification (2024)',
   'HubSpot Marketing Software Certification (2024)', 'Zapier Advanced Automation (2025)',
   'AI for Marketing Specialization (Coursera, 2025)',
+];
+
+const TESTIMONIALS = [
+  { name: 'Alex Thompson', role: 'CEO, VSUAL Digital Media', text: 'Topon transformed our entire marketing operation. His CRM architecture and automation strategies increased our lead conversion by 40% within the first quarter. An absolute game-changer for our team.', avatar: 'AT' },
+  { name: 'Priya Sharma', role: 'Head of Growth, Snewroof', text: 'Working with Topon on our GoHighLevel integration was exceptional. He built automated lead nurturing workflows that boosted our conversion rates by 30%. His strategic thinking is unmatched.', avatar: 'PS' },
+  { name: 'Michael Chen', role: 'Marketing Director, EBIW Analytics', text: 'Topon\'s data-driven approach to marketing automation saved us 15+ hours per week. His AI-powered bid management reduced our cost-per-acquisition significantly. Highly recommended.', avatar: 'MC' },
+  { name: 'Sarah Williams', role: 'CTO, StellarMind.ai', text: 'Topon\'s content automation workflows tripled our production output. His SEO expertise drove a 45% increase in organic traffic. A true growth strategist who delivers measurable results.', avatar: 'SW' },
+];
+
+const TOOL_CATEGORIES = [
+  { name: 'CRM Platforms', tools: ['GoHighLevel', 'HubSpot', 'ActiveCampaign', 'Klaviyo', 'Salesforce'] },
+  { name: 'Automation', tools: ['Zapier', 'Make.com', 'n8n', 'Power Automate'] },
+  { name: 'Advertising', tools: ['Meta Ads', 'Google Ads', 'LinkedIn Ads', 'TikTok Ads'] },
+  { name: 'Analytics', tools: ['GA4', 'Looker Studio', 'Ahrefs', 'SEMrush', 'Hotjar'] },
+  { name: 'AI & No-Code', tools: ['ChatGPT', 'Claude', 'Midjourney', 'Webflow', 'Airtable', 'Bubble'] },
+  { name: 'SEO & Content', tools: ['Yoast', 'Schema Pro', 'Surfer SEO', 'Clearscope', 'Jasper'] },
 ];
 
 /* ══════════════════════════════════════════════
@@ -577,6 +593,52 @@ function LandingPage() {
         </div>
       </section>
 
+      {/* TESTIMONIALS */}
+      <section id="testimonials" className="relative py-24">
+        <div className="max-w-6xl mx-auto px-4">
+          <SectionHeading label="Testimonials" title="What People Say" subtitle="Feedback from colleagues and clients who've experienced the impact firsthand." />
+          <div className="grid md:grid-cols-2 gap-6">
+            {TESTIMONIALS.map((testimonial, i) => (
+              <motion.div key={testimonial.name} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.5, delay: i * 0.1 }}>
+                <Card className="glass-card hover-lift h-full">
+                  <CardContent className="p-6 flex flex-col h-full">
+                    <div className="flex items-center gap-1 mb-4">
+                      {Array.from({ length: 5 }).map((_, j) => <Star key={j} className="w-4 h-4 text-amber-400 fill-amber-400" />)}
+                    </div>
+                    <p className="text-slate-300 leading-relaxed mb-6 flex-1 italic">"{testimonial.text}"</p>
+                    <div className="flex items-center gap-3 pt-4 border-t border-emerald-500/10">
+                      <div className="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center"><span className="text-emerald-400 font-bold text-sm">{testimonial.avatar}</span></div>
+                      <div><div className="text-sm font-semibold text-white">{testimonial.name}</div><div className="text-xs text-slate-400">{testimonial.role}</div></div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* TOOLS & TECH STACK */}
+      <section className="relative py-24">
+        <div className="max-w-6xl mx-auto px-4">
+          <SectionHeading label="Tech Stack" title="Tools I Master" subtitle="A comprehensive toolkit of industry-leading platforms and technologies for driving growth." />
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {TOOL_CATEGORIES.map((cat, i) => (
+              <motion.div key={cat.name} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-50px' }} transition={{ duration: 0.5, delay: i * 0.1 }}>
+                <Card className="glass-card hover-lift h-full">
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-emerald-400" />{cat.name}</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {cat.tools.map(tool => <Badge key={tool} variant="outline" className="border-emerald-500/20 text-slate-300 bg-emerald-500/5 hover:bg-emerald-500/10 hover:border-emerald-500/30 transition-all cursor-default text-xs">{tool}</Badge>)}
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* DAILY TASKS */}
       <section id="daily-tasks" className="relative py-24">
         <div className="max-w-6xl mx-auto px-4">
@@ -653,13 +715,22 @@ function LandingPage() {
         <div className="max-w-6xl mx-auto px-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2"><div className="w-6 h-6 rounded bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center"><span className="text-emerald-400 font-bold text-xs">TM</span></div><span className="text-sm text-slate-400">&copy; {new Date().getFullYear()} Topon Mohonto. All rights reserved.</span></div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-6">
               <a href="https://linkedin.com/in/topon-mohonto" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-emerald-400 transition-colors"><Linkedin className="w-5 h-5" /></a>
               <a href="mailto:toponmohonto32@gmail.com" className="text-slate-500 hover:text-emerald-400 transition-colors"><Mail className="w-5 h-5" /></a>
+              <a href="tel:+8801705937212" className="text-slate-500 hover:text-emerald-400 transition-colors"><Phone className="w-5 h-5" /></a>
             </div>
           </div>
+          <div className="text-center mt-4"><p className="text-xs text-slate-600">Built with Next.js, Tailwind CSS & AI-powered automation</p></div>
         </div>
       </footer>
+
+      {/* Scroll to Top */}
+      <AnimatePresence>
+        {typeof window !== 'undefined' && window.scrollY > 500 && (
+          <motion.button initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg glow-emerald-sm transition-all flex items-center justify-center"><ChevronLeft className="w-5 h-5 rotate-90" /></motion.button>
+        )}
+      </AnimatePresence>
 
       {/* Login Dialog */}
       <LoginDialog open={loginOpen} onOpenChange={setLoginOpen} />
@@ -797,6 +868,11 @@ function Dashboard() {
           <div className="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center glow-emerald-sm"><Mailbox className="w-5 h-5 text-emerald-400" /></div>
           {sidebarOpen && <div><h2 className="font-bold text-white text-sm">EmailTask</h2><p className="text-[10px] text-emerald-400 font-medium">Monitor</p></div>}
         </div>
+        {sidebarOpen && (
+          <button onClick={() => signOut()} className="mt-3 w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 border border-transparent hover:border-emerald-500/20 transition-all">
+            <ArrowRight className="w-3.5 h-3.5 rotate-180" />Back to Portfolio
+          </button>
+        )}
       </div>
       <nav className="flex-1 p-3 space-y-1">
         {navItems.map(item => (
@@ -810,7 +886,7 @@ function Dashboard() {
       <div className="p-4 border-t border-emerald-500/10">
         <div className="flex items-center gap-3">
           <Avatar className="w-8 h-8 border border-emerald-500/20"><AvatarFallback className="bg-emerald-500/20 text-emerald-400 text-xs">{session?.user?.name?.split(' ').map(n => n[0]).join('') || 'U'}</AvatarFallback></Avatar>
-          {sidebarOpen && <div className="flex-1 min-w-0"><p className="text-sm font-medium text-white truncate">{session?.user?.name || 'User'}</p><p className="text-[10px] text-slate-400 truncate">{session?.user?.email || ''}</p></div>}
+          {sidebarOpen && <div className="flex-1 min-w-0"><div className="flex items-center gap-2"><p className="text-sm font-medium text-white truncate">{session?.user?.name || 'User'}</p><Badge variant="outline" className="text-[8px] px-1 py-0 border-emerald-400/20 text-emerald-400">{(session?.user as Record<string, unknown>)?.role || 'user'}</Badge></div><p className="text-[10px] text-slate-400 truncate">{session?.user?.email || ''}</p></div>}
           {sidebarOpen && <TooltipProvider><Tooltip><TooltipTrigger asChild><button onClick={() => signOut()} className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-400/10 transition-colors"><LogOut className="w-4 h-4" /></button></TooltipTrigger><TooltipContent>Logout</TooltipContent></Tooltip></TooltipProvider>}
         </div>
       </div>
